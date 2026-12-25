@@ -11,11 +11,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.config import settings
+from app.providers import get_provider
+from app.providers.fake import FakeProvider
 
 # Switch databases before app.db is imported, because that is when the engine is created.
 DEV_DATABASE_URL = settings.database_url
 TEST_DATABASE = "studypilot_test"
 settings.postgres_db = TEST_DATABASE
+# No test may call the real AI service.
+settings.llm_provider = "fake"
 
 
 @pytest.fixture(scope="session")
@@ -54,3 +58,20 @@ def new_user(client: TestClient) -> Callable[[], dict[str, str]]:
         return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
     return register
+
+
+@pytest.fixture
+def fake_provider(monkeypatch: pytest.MonkeyPatch) -> FakeProvider:
+    """The provider the whole app uses in this test. Set .replies to script its answers."""
+    from app import providers
+
+    provider = FakeProvider()
+    providers.get_provider.cache_clear()
+    monkeypatch.setattr(providers, "FakeProvider", lambda: provider)
+    return provider
+
+
+@pytest.fixture(autouse=True)
+def forget_provider() -> Iterator[None]:
+    yield
+    get_provider.cache_clear()
