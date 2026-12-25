@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
 
+    llm_requests_per_minute: int = 20  # per user
+
     # Must match the size of the vector column in the database.
     embedding_dim: int = 768
 

@@ -9,6 +9,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.providers import get_provider
@@ -20,6 +21,10 @@ TEST_DATABASE = "studypilot_test"
 settings.postgres_db = TEST_DATABASE
 # No test may call the real AI service.
 settings.llm_provider = "fake"
+
+from app.db import SessionLocal  # noqa: E402
+from app.models import Chunk, Document, User  # noqa: E402
+from app.rate_limit import llm_limiter  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -72,6 +77,52 @@ def fake_provider(monkeypatch: pytest.MonkeyPatch) -> FakeProvider:
 
 
 @pytest.fixture(autouse=True)
-def forget_provider() -> Iterator[None]:
+def forget_shared_state() -> Iterator[None]:
     yield
     get_provider.cache_clear()
+    llm_limiter.reset()
+
+
+@pytest.fixture
+def add_document() -> Callable[..., Document]:
+    """Save a ready document directly, one string per page, without going through a PDF."""
+
+    def add(pages: list[str], title: str = "Notes", user_id: int | None = None) -> Document:
+        with SessionLocal() as db:
+            if user_id is None:
+                user = User(email=f"{uuid4().hex}@example.com", password_hash="unused")
+                db.add(user)
+                db.flush()
+                user_id = user.id
+            document = Document(
+                user_id=user_id,
+                title=title,
+                filename=f"{title}.pdf",
+                status="ready",
+                page_count=len(pages),
+            )
+            db.add(document)
+            db.flush()
+            for index, page in enumerate(pages):
+                vector = FakeProvider().embed([page])[0]
+                db.add(
+                    Chunk(
+                        document_id=document.id,
+                        page=index + 1,
+                        chunk_index=index,
+                        text=page,
+                        embedding=vector,
+                        token_count=len(page.split()),
+                    )
+                )
+            db.commit()
+            db.refresh(document)
+            return document
+
+    return add
+
+
+@pytest.fixture
+def db() -> Iterator[Session]:
+    with SessionLocal() as session:
+        yield session

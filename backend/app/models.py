@@ -4,11 +4,13 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    ARRAY,
     CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Text,
     UniqueConstraint,
     func,
@@ -79,3 +81,20 @@ class Chunk(Base):
     )
     embedding: Mapped[list[float]] = mapped_column(Vector(settings.embedding_dim))
     token_count: Mapped[int]
+
+
+class QueryLog(Base):
+    """One row per baseline /ask call. Not named Query, which SQLAlchemy already uses."""
+
+    __tablename__ = "queries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    question: Mapped[str]
+    answer: Mapped[str]
+    # Not a foreign key (Postgres can't do that inside arrays), so ids may outlive their chunks.
+    cited_chunk_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
+    prompt_tokens: Mapped[int]
+    completion_tokens: Mapped[int]
+    latency_ms: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

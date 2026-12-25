@@ -1,4 +1,4 @@
-"""Things routes ask for: a database session and the logged-in user."""
+"""Things routes ask for: a database session, the AI provider and the logged-in user."""
 
 from typing import Annotated
 
@@ -9,9 +9,12 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.errors import AppError
 from app.models import User
+from app.providers import get_provider
+from app.providers.base import LLMProvider
 from app.security import read_login_token
 
 Db = Annotated[Session, Depends(get_db)]
+Provider = Annotated[LLMProvider, Depends(get_provider)]
 
 # auto_error=False so that a missing header uses our error format instead of FastAPI's.
 _bearer = HTTPBearer(auto_error=False)
