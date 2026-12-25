@@ -24,7 +24,11 @@ class ToolOutput(BaseModel):
 
 class SearchNotesInput(ToolInput):
     query: str = Field(min_length=1, max_length=1000, description="What to look for")
-    document_ids: list[int] | None = Field(None, description="Only search these documents")
+    document_ids: list[int] | None = Field(
+        None,
+        description="Leave out to search everything. Only use it when the student names a "
+        "document, because titles don't show everything a document covers",
+    )
     k: int = Field(5, ge=1, le=10, description="How many passages to return")
 
 

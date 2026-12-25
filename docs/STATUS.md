@@ -1,6 +1,6 @@
 # Status
 
-As of 24 December 2026. All planned features are built. Nothing has run against the real AI model yet, so answer quality is unknown. [BLOCKED](BLOCKED.md) lists what that needs.
+As of 25 December 2026. All planned features are built, and the main flows have run against real Gemini. The full evaluation has not. [BLOCKED](BLOCKED.md) lists what is missing.
 
 ## Test output
 
@@ -10,7 +10,7 @@ Backend, against a real Postgres with a fake AI provider:
 ........................................................................ [ 49%]
 ........................................................................ [ 98%]
 ..                                                                       [100%]
-146 passed in 8.16s
+148 passed in 8.16s
 ```
 
 Frontend:
@@ -28,6 +28,25 @@ All checks passed!
 85 files already formatted
 ```
 
+## Real model runs
+
+The configured model, `gemini-3.8-flash`, answered none of my test calls: they ended in 503, 504 or 429 errors. These runs used `gemini-3.5-flash-lite` and real embeddings.
+
+- One PDF was uploaded, searched and asked about. The agent compared two pages, wrote a quiz question, graded the answer and named the weak topic.
+- The 10-question evaluation ran twice.
+
+| Run | Baseline correct | Agent correct | Right refusals, both | Note |
+|---|---|---|---|---|
+| 1 | 6/7 | 6/7 | 2/2 | one question lost to a Gemini 503 |
+| 2 | 8/8 | 8/8 | 2/2 | after the fix below |
+
+- **Agent miss in run 1:** it searched only the document whose title seemed to fit, and the answer was in another one. The tool's description now says to search everything unless the student names a document.
+- **Baseline miss in run 1:** it refused although search had found the right pages. It answered in run 2 without a change, so single runs vary.
+- Run 2 is not independent evidence, because the fix came from one of its questions.
+- Baseline p95 latency in run 2 includes a wait for a rate limit.
+
+Results: [run 2](../backend/eval/results/ci_gemini-3.5-flash-lite.md)
+
 ## What has been checked
 
 | Area | How |
@@ -36,8 +55,8 @@ All checks passed!
 | Agent, quizzes, grading, memory | automated tests with scripted model replies |
 | MCP | automated tests with the official client |
 | Prompt injection limits | tests in which the model obeys the attacker |
-| Langfuse | tests with the real client, but nothing was sent to the service |
-| Evaluation | tests with scripted replies; there are no results |
+| Langfuse | tests with the real client. The service rejected the keys in use, and the app kept working |
+| Evaluation | tests with scripted replies, and the runs above |
 | Production stack | built and started locally over HTTP; pages, API and security headers checked |
 
 ## Load test
@@ -54,7 +73,7 @@ About 40 ms of the first two seems to come from how the load tool sends requests
 
 ## Not checked
 
-- Anything with real Gemini or Langfuse accounts
+- Answers from `gemini-3.8-flash`, and traces arriving in Langfuse
 - HTTPS certificates, the server setup script and the deploy workflow
 - Rollback, backup and restore
 - The CI result on GitHub after the latest pushes

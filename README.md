@@ -6,7 +6,21 @@ An agent decides which steps a request needs. It is a plain Python loop with typ
 
 ## Results
 
-**Not measured yet.** The evaluation needs a Gemini API key and a human check of its questions. See [STATUS](docs/STATUS.md) for what has been tested.
+**Early numbers only.** The full 50-question evaluation has not run yet. This is one run on 10 draft questions about short, clean notes, judged by the same model that answered:
+
+Model `gemini-3.5-flash-lite`, 10 questions, 2026-12-25.
+
+| Metric | Baseline | Agent |
+|---|---|---|
+| Correct answers | 8/8 | 8/8 |
+| Cites an expected page | 8/8 | 8/8 |
+| Wrong refusals (lower is better) | 0/8 | 0/8 |
+| Right refusals | 2/2 | 2/2 |
+| Cost per question | $0.00036 | $0.00126 |
+| Latency p50 | 930 ms | 3467 ms |
+| Latency p95 | 20525 ms | 9044 ms |
+
+Here the agent is no more accurate than the baseline, and costs about 3.5 times as much. An earlier run had one miss for each. The set is too small and too easy to show a difference. See [STATUS](docs/STATUS.md).
 
 ## How it works
 
