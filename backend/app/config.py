@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
 
+    # Must match the size of the vector column in the database.
+    embedding_dim: int = 768
+
     @property
     def database_url(self) -> URL:
         """Build the address SQLAlchemy connects to."""
