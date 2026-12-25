@@ -1,0 +1,82 @@
+name: Evals
+
+# Runs the small question set against the real model when something that affects answers changes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - backend/app/agent/**
+      - backend/app/tools/**
+      - backend/app/providers/**
+      - backend/app/services/**
+      - backend/eval/**
+
+permissions:
+  contents: read
+
+# Two runs at once would share one rate limit.
+concurrency: evals
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: studypilot
+          POSTGRES_PASSWORD: ci-only  # pragma: allowlist secret
+          POSTGRES_DB: studypilot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U studypilot"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      POSTGRES_USER: studypilot
+      POSTGRES_PASSWORD: ci-only  # pragma: allowlist secret
+      POSTGRES_DB: studypilot
+      JWT_SECRET: ci-only-secret-that-is-long-enough  # pragma: allowlist secret
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check that a key is set
+        id: key
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            echo "set=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Evals skipped: the GEMINI_API_KEY secret is not set."
+          fi
+      - uses: actions/setup-python@v6
+        if: steps.key.outputs.set
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - if: steps.key.outputs.set
+        run: |
+          pip install -r requirements.txt
+          alembic upgrade head
+          python -m eval.run_eval --questions eval/ci_questions.jsonl --name ci --pause 5
+          cat eval/results/ci.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare with the saved results
+        if: steps.key.outputs.set
+        run: |
+          if [ -f eval/ci_baseline.json ]; then
+            python -m eval.check_regression eval/results/ci.json eval/ci_baseline.json
+          else
+            echo "::warning::Nothing to compare with yet: eval/ci_baseline.json is missing."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.set
+        with:
+          name: eval-results
+          path: backend/eval/results/
