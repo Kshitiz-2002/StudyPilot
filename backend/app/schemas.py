@@ -1,8 +1,9 @@
 """Shapes of the JSON that goes in and out of the API."""
 
+from datetime import datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 # Lowercased so that Ana@x.com and ana@x.com are the same account.
 Email = Annotated[
@@ -25,3 +26,20 @@ class LoginRequest(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class UploadResponse(BaseModel):
+    id: int
+    status: str
+
+
+class DocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # can be built from a Document row
+
+    id: int
+    title: str
+    filename: str
+    status: str
+    error: str | None
+    page_count: int | None
+    created_at: datetime
