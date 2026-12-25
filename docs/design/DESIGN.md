@@ -27,7 +27,7 @@ flowchart LR
 - **web** serves the built React files, handles HTTPS and forwards `/api/*` and `/mcp`.
 - **api** holds all the logic. The agent and the MCP server call the same tool functions, so there is one set of permission checks.
 - **db** stores everything: vectors, the full-text index, quizzes, mastery and agent traces.
-- **LLMProvider** is an interface with `embed(texts)` and `generate(prompt, schema=None)`. `generate` also reports token counts, which budgets and cost figures depend on. Tests use `FakeProvider`, so they need no network or API key.
+- **LLMProvider** is an interface with `embed(texts)` and `generate(prompt, schema=None, system="")`. `generate` also reports token counts, which budgets and cost figures depend on. Tests use `FakeProvider`, so they need no network or API key.
 
 ### Ingestion
 
@@ -40,6 +40,8 @@ flowchart LR
 ### Search
 
 Take the top 20 chunks by cosine distance and the top 20 by full-text rank, then merge them with Reciprocal Rank Fusion: each chunk scores the sum of `1 / (60 + rank)` over the lists it appears in. RRF uses ranks, so the two incompatible score scales never need normalising.
+
+HNSW finds near vectors first and filters by owner afterwards, so a user with few chunks could get too few results. pgvector's iterative scan keeps looking until enough rows pass the filter.
 
 ### Baseline: `/ask`
 
@@ -208,13 +210,22 @@ A run that reaches a limit isn't an HTTP error. It returns `200` with a `stop_re
 | Grader returns invalid JSON | retry once, then a tool error; no attempt is saved |
 | Model cites a page it wasn't given | that citation is dropped |
 
+## Observability
+
+Every `/ask` and agent run can be traced in Langfuse: each LLM call, tool call, retrieved chunk ids, tokens, cost and latency. The evaluation attaches its scores to the same traces.
+
+- Code calls a small `Tracer` interface. Without keys, a version that does nothing is used, so tests and local runs need no account.
+- The question, the answer and tool inputs are sent, each cut to 500 characters. Prompts are not, because they contain document text. Answers may still quote a document.
+- MCP calls are not traced.
+- `agent_steps` in our own database stays the record the app shows to students. Langfuse is for finding problems across many runs.
+
 ## Security
 
 - **Passwords** are hashed with argon2. Login gives the same error for an unknown email and a wrong password.
 - **Login tokens** are short-lived JWTs signed with a secret from the environment. They can't be revoked before they expire, which is the cost of not storing sessions.
 - **MCP access tokens** are long random values, stored hashed and checked against the database on every request, so revoking one works immediately.
 - **Ownership:** every query filters by `user_id`, inside the tools as well as the routes. Other users' data returns 404, not 403, so ids reveal nothing.
-- **Uploads:** size is enforced while reading, not from the client's header. Content is checked as well as the extension, and the client's filename is never used as a path.
+- **Uploads:** Caddy cuts off bodies over 21 MB, and the API checks the real size against 20 MB. Content is checked as well as the extension, and the client's filename is never used as a path.
 - **Privacy:** document text is sent to the LLM provider, and free-tier terms may allow it to be used for training. The demo uses public material only.
 - **Secrets** come from environment variables. `.env` is never committed, and a pre-commit hook scans for keys.
 - **Logs** are JSON with a `request_id`, and leave out passwords, tokens and document text.
@@ -264,10 +275,12 @@ The same questions go to the baseline and the agent, with the same model, search
 - **Latency:** p50 and p95.
 
 **In CI**
-- Tests with `FakeProvider` run on every PR. They are deterministic and cover the loop, limits and permissions.
+- Tests with `FakeProvider` run on every push. They are deterministic and cover the loop, limits and permissions.
 - An eval job runs about 10 questions against the real model when search, prompts, tools or the agent change. It fails if any metric is worse than the saved results by more than one question, or if cost rises by more than 25%.
 - One question of tolerance is there because model output varies. The cost is that small regressions go unnoticed until the full run.
-- The job needs an API key, so it's skipped for PRs from forks.
+- The job is skipped when the API key isn't set.
+
+The documents are three sets of short notes written for this project, 24 pages in all, so expected pages are exact. Search is easier in so little text than in real textbooks, so results will look better than in real use.
 
 ## Scaling limits
 
@@ -278,6 +291,6 @@ The same questions go to the baseline and the agent, with the same model, search
 | LLM quota is shared by all users | a few agent runs use up the free tier | a paid tier and a daily limit per user |
 | Rate limit is held in memory | there is more than one API process, since each counts separately | shared counters in Redis |
 | HNSW index held in RAM | the index outgrows memory on a 1-2 GB server | a larger instance or smaller vectors |
-| Filtering by user happens after the HNSW scan | one user owns a small share of all chunks, so fewer than 20 results may survive | pgvector iterative scans, or partitioning by user |
+| Filtering by user happens after the HNSW scan | one user owns a tiny share of very many chunks, so iterative scans get slow | partitioning by user |
 | Traces grow with every run | the table becomes a large part of the database | delete steps older than 30 days |
 | One server | it fails, and everything is down | managed Postgres and a second API instance |
