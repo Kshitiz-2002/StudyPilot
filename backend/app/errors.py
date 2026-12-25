@@ -7,6 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app.providers.base import ProviderError
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,6 +35,11 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     def handle_app_error(request: Request, exc: AppError) -> JSONResponse:
         return error_response(exc.status, exc.code, exc.message)
+
+    @app.exception_handler(ProviderError)
+    def handle_provider_error(request: Request, exc: ProviderError) -> JSONResponse:
+        logger.error("AI provider failed: %s", exc)
+        return error_response(502, "ai_unavailable", "The AI service is unavailable. Try later.")
 
     @app.exception_handler(HTTPException)
     def handle_http_error(request: Request, exc: HTTPException) -> JSONResponse:

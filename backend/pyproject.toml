@@ -21,7 +21,3 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-filterwarnings = [
-    # Comes from FastAPI's test client, not from our code.
-    "ignore:Using `httpx` with `starlette.testclient`",
-]

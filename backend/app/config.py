@@ -1,6 +1,7 @@
 """App settings, read from environment variables or the project's .env file."""
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,7 +14,7 @@ class Settings(BaseSettings):
     """Each field is filled from the environment variable with the same name."""
 
     # Real environment variables win over .env, so production doesn't need the file.
-    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore", env_ignore_empty=True)
 
     postgres_user: str
     postgres_password: SecretStr  # prints as ********** so it can't leak into logs
@@ -24,6 +25,12 @@ class Settings(BaseSettings):
     # Signs login tokens. Anyone who knows it can log in as any user.
     jwt_secret: SecretStr = Field(min_length=32)
     jwt_minutes: int = 60
+
+    # "fake" gives canned answers without network access. For tests and load tests only.
+    llm_provider: Literal["gemini", "fake"] = "gemini"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_embedding_model: str = "gemini-embedding-001"
 
     # Must match the size of the vector column in the database.
     embedding_dim: int = 768
