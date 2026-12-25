@@ -10,6 +10,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from sqlalchemy.orm import Session
 
 from app.agent.loop import run_agent
+from app.config import settings
 from app.models import Document
 from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
@@ -100,5 +101,7 @@ def test_long_text_is_cut_everywhere() -> None:
     assert result["n"] == 3
 
 
-def test_cost_uses_both_prices() -> None:
-    assert cost(1_000_000, 1_000_000) == {"input": 1.5, "output": 7.5}
+def test_cost_uses_both_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "input_price_per_million", 2.0)
+    monkeypatch.setattr(settings, "output_price_per_million", 10.0)
+    assert cost(500_000, 1_000_000) == {"input": 1.0, "output": 10.0}

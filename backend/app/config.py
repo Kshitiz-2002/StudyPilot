@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     # "fake" gives canned answers without network access. For tests and load tests only.
     llm_provider: Literal["gemini", "fake"] = "gemini"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_embedding_model: str = "gemini-embedding-001"
 
     # The address users reach the app at. MCP requests for other hosts are refused.
@@ -42,9 +42,9 @@ class Settings(BaseSettings):
     agent_max_tokens: int = 30_000
     agent_max_seconds: float = 60
 
-    # Paid prices for gemini-3.8-flash from 1 January 2027 (half that before), in US dollars.
-    input_price_per_million: float = 1.50
-    output_price_per_million: float = 7.50
+    # Paid prices for gemini-3.5-flash-lite in US dollars. Change them together with the model.
+    input_price_per_million: float = 0.30
+    output_price_per_million: float = 2.50
 
     # Optional. Without both keys, tracing is off.
     langfuse_public_key: str | None = None
