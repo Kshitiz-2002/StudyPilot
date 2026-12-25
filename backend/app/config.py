@@ -1,0 +1,39 @@
+"""App settings, read from environment variables or the project's .env file."""
+
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+class Settings(BaseSettings):
+    """Each field is filled from the environment variable with the same name."""
+
+    # Real environment variables win over .env, so production doesn't need the file.
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    postgres_user: str
+    postgres_password: SecretStr  # prints as ********** so it can't leak into logs
+    postgres_db: str
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = 5432
+
+    @property
+    def database_url(self) -> URL:
+        """Build the address SQLAlchemy connects to."""
+        # URL.create escapes characters such as @ or / that would break a plain string.
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password.get_secret_value(),
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+
+# Created on import, so a missing variable stops the app at startup, not mid-request.
+settings = Settings()
