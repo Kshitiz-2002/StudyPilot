@@ -1,8 +1,11 @@
 """Shared test setup. Tests run against a real Postgres, in a database of their own."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
@@ -14,15 +17,21 @@ TEST_DATABASE = "studypilot_test"
 settings.postgres_db = TEST_DATABASE
 
 
+@pytest.fixture(scope="session")
+def alembic_config() -> Config:
+    return Config(Path(__file__).resolve().parents[1] / "alembic.ini")
+
+
 @pytest.fixture(scope="session", autouse=True)
-def test_database() -> None:
-    """Start every test run with an empty database."""
+def test_database(alembic_config: Config) -> None:
+    """Start every test run with a new database, built by the real migrations."""
     # CREATE and DROP DATABASE can't run inside a transaction, hence AUTOCOMMIT.
     admin = create_engine(DEV_DATABASE_URL, isolation_level="AUTOCOMMIT")
     with admin.connect() as connection:
         connection.execute(text(f"DROP DATABASE IF EXISTS {TEST_DATABASE} WITH (FORCE)"))
         connection.execute(text(f"CREATE DATABASE {TEST_DATABASE}"))
     admin.dispose()
+    command.upgrade(alembic_config, "head")
 
 
 @pytest.fixture
