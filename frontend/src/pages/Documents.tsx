@@ -1,6 +1,10 @@
 import { type ChangeEvent, useCallback, useEffect, useState } from "react";
 import { api, messageOf, type StudyDocument } from "../api";
 
+// The server checks this too. But a proxy cuts off a far bigger upload midway, which the browser
+// can only report as a lost connection, so we say it clearly first.
+const MAX_BYTES = 20 * 1024 * 1024;
+
 const STATUS_TEXT = {
   pending: "Waiting",
   processing: "Reading",
@@ -31,6 +35,11 @@ export function Documents() {
     const input = event.target;
     const file = input.files?.[0];
     if (!file) return;
+    if (file.size > MAX_BYTES) {
+      setError("The file is larger than 20 MB.");
+      input.value = "";
+      return;
+    }
     setUploading(true);
     setError("");
     try {

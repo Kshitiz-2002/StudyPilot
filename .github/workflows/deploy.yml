@@ -1,0 +1,57 @@
+name: Deploy
+
+# Does nothing until the repository variable DEPLOY_ENABLED is "true" (see docs/runbook.md).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    # Only after CI passed for a push to main, never for a pull request.
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      SSH_HOST: ${{ secrets.EC2_HOST }}
+      KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+      REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Build and push images
+        run: |
+          # Image names must be lowercase. Tagging by commit makes a rollback exact.
+          NAME="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "API_IMAGE=$NAME-api:$SHA" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$NAME-web:$SHA" >> "$GITHUB_ENV"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$NAME-api:$SHA" backend
+          docker build -t "$NAME-web:$SHA" frontend
+          docker push "$NAME-api:$SHA"
+          docker push "$NAME-web:$SHA"
+
+      - name: Start the new version on the server
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/key
+          chmod 600 ~/.ssh/key
+          # The server's key is saved up front, so we can't be sent to a different machine.
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SERVER="ubuntu@$SSH_HOST"
+          tar cz docker-compose.prod.yml deploy | ssh -i ~/.ssh/key "$SERVER" "tar xz -C /opt/studypilot"
+          echo "$REGISTRY_TOKEN" | ssh -i ~/.ssh/key "$SERVER" "docker login ghcr.io -u $GITHUB_ACTOR --password-stdin"
+          ssh -i ~/.ssh/key "$SERVER" "bash /opt/studypilot/deploy/release.sh $API_IMAGE $WEB_IMAGE"

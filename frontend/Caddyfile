@@ -1,0 +1,29 @@
+# With a domain name, Caddy gets and renews the HTTPS certificate by itself.
+{$SITE_ADDRESS}
+
+encode gzip
+
+header {
+	Strict-Transport-Security max-age=31536000
+	X-Content-Type-Options nosniff
+	Referrer-Policy no-referrer
+	# Only our own files may load or run. Even if text from a PDF became HTML, it couldn't
+	# load an outside image or script.
+	Content-Security-Policy "default-src 'self'; frame-ancestors 'none'"
+}
+
+@api path /api/* /mcp
+handle @api {
+	# Stops big uploads before they reach the API. Slightly above its own 20 MB limit, which
+	# gives the friendlier error message.
+	request_body {
+		max_size 21MB
+	}
+	reverse_proxy api:8000
+}
+
+handle {
+	root * /srv
+	try_files {path} /index.html
+	file_server
+}

@@ -23,7 +23,10 @@ export function Tutor() {
   const [error, setError] = useState("");
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView?.({ behavior: "smooth" }), [messages, busy]);
+  useEffect(() => {
+    // The braces matter: newer browsers return a promise here, and React would call it as cleanup.
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
 
   async function send(event: FormEvent) {
     event.preventDefault();

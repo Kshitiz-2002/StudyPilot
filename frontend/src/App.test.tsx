@@ -13,7 +13,11 @@ function fakeServer(routes: Record<string, [number, unknown]>) {
   return fetch;
 }
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  // jsdom has no scrollIntoView. Newer browsers return a promise from it, so this does too.
+  Element.prototype.scrollIntoView = (() => Promise.resolve()) as () => void;
+});
 afterEach(cleanup);
 
 test("logging in shows the documents", async () => {
@@ -78,4 +82,15 @@ test("the tutor shows citations, and never turns model output into HTML", async 
     .filter(([url]) => url.endsWith("/agent"))
     .map(([, options]) => JSON.parse(options!.body as string));
   expect(bodies.map((body) => body.conversation_id)).toEqual([null, "c1"]);
+});
+
+test("a file that is too large is refused without uploading it", async () => {
+  setToken("abc");
+  const server = fakeServer({ "/documents": [200, []] });
+  render(<App />);
+  const file = new File(["x"], "big.pdf");
+  Object.defineProperty(file, "size", { value: 21 * 1024 * 1024 });
+  fireEvent.change(await screen.findByLabelText(/Add a PDF/), { target: { files: [file] } });
+  expect(await screen.findByText("The file is larger than 20 MB.")).toBeTruthy();
+  expect(server.mock.calls.every(([, options]) => options?.method === "GET")).toBe(true);
 });
