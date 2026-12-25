@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "127.0.0.1"
     postgres_port: int = 5432
+
+    # Signs login tokens. Anyone who knows it can log in as any user.
+    jwt_secret: SecretStr = Field(min_length=32)
+    jwt_minutes: int = 60
 
     # Must match the size of the vector column in the database.
     embedding_dim: int = 768

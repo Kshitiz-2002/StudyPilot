@@ -30,6 +30,7 @@ jobs:
       POSTGRES_USER: studypilot
       POSTGRES_PASSWORD: ci-only  # pragma: allowlist secret
       POSTGRES_DB: studypilot
+      JWT_SECRET: ci-only-secret-that-is-long-enough  # pragma: allowlist secret
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -1,7 +1,8 @@
 """Shared test setup. Tests run against a real Postgres, in a database of their own."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
@@ -41,3 +42,15 @@ def client() -> Iterator[TestClient]:
     # raise_server_exceptions=False returns a 500 response, as a real client would see it.
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def new_user(client: TestClient) -> Callable[[], dict[str, str]]:
+    """Register a user with a unique email and return their auth header."""
+
+    def register() -> dict[str, str]:
+        body = {"email": f"{uuid4().hex}@example.com", "password": "correct horse"}
+        response = client.post("/api/v1/auth/register", json=body)
+        return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+    return register
