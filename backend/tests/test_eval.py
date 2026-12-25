@@ -79,6 +79,9 @@ def test_evaluate_scores_both_systems(db: Session) -> None:
         ("baseline", None, True),
         ("agent", None, True),
     ]
+    assert [r.refusal_reason for r in rows] == [None, None, "no_citation", "model_refused"]
+    assert rows[2].model_answers[0].text == "The answer is 42."
+    assert len(rows[0].shown_pages) == 5
     assert result.systems["agent"].cited_expected_page == 1
     assert result.systems["agent"].cost_per_question > 0
     assert "| Correct answers | 0/1 | 1/1 |" in to_markdown(result)

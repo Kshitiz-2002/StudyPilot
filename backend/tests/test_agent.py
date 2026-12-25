@@ -120,6 +120,7 @@ def test_uncited_answer_is_sent_back(db: Session, add_document: AddDocument) -> 
     assert "cites no passage" in (steps[0].error or "")
     assert result.run.stop_reason == "refused"
     assert "Paris" not in (result.run.answer or "")
+    assert [a.problem for a in result.model_answers] == ["invalid_citation", "model_refused"]
 
 
 def test_quiz_then_answer_in_one_conversation(db: Session, add_document: AddDocument) -> None:

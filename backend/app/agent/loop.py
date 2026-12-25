@@ -14,7 +14,7 @@ from app.agent.trace import Trace, earlier_runs
 from app.models import AgentRun, Document, QuizQuestion
 from app.providers.base import LLMProvider, ProviderError
 from app.services.ask import REFUSAL_MESSAGE
-from app.services.citations import check_citations
+from app.services.citations import ModelAnswer, check_citations, find_problem
 from app.services.prompts import REFUSAL, agent_prompt, agent_step, agent_system_prompt
 from app.services.search import SearchHit
 from app.services.structured import BadOutputError, generate_json
@@ -33,6 +33,9 @@ class AgentResult:
     run: AgentRun
     cited: list[SearchHit]
     steps: int
+    # For the evaluation only. Not saved in the database or sent to the student.
+    model_answers: list[ModelAnswer]  # every final answer it tried, also the ones sent back
+    shown: list[SearchHit]
     trace_id: str | None = None
 
 
@@ -82,10 +85,13 @@ def _run(
     )
     steps: list[str] = []  # what the model sees of its own work so far
     tools_used: set[str] = set()
+    model_answers: list[ModelAnswer] = []
 
     def finish(answer: str, cited: list[SearchHit], reason: str) -> AgentResult:
         trace.finish(context.usage, answer, cited, reason)
-        return AgentResult(trace.run, cited, budget.steps)
+        return AgentResult(
+            trace.run, cited, budget.steps, model_answers, list(context.seen.values())
+        )
 
     def record(call: str, result: str, failed: bool = False) -> None:
         budget.count_step(failed)
@@ -103,11 +109,16 @@ def _run(
                 continue
 
             if action.action == "answer":
-                answer, cited = check_citations(action.answer.strip(), list(context.seen.values()))
-                if REFUSAL in answer:
+                shown = list(context.seen.values())
+                answer, cited = check_citations(action.answer.strip(), shown)
+                problem = find_problem(action.answer, shown)
+                if answer and problem != "model_refused" and tools_used & NO_CITATION_NEEDED:
+                    problem = None
+                model_answers.append(ModelAnswer(action.answer, problem))
+                if problem == "model_refused":
                     trace.add_step(context.usage)
                     return finish(REFUSAL_MESSAGE, [], "refused")
-                if answer and (cited or tools_used & NO_CITATION_NEEDED):
+                if problem is None:
                     trace.add_step(context.usage)
                     return finish(answer, cited, "answered")
                 error = f"The answer cites no passage you were shown. Search, or answer {REFUSAL}."

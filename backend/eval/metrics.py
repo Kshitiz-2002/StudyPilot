@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from app.services.citations import ModelAnswer
+
 System = Literal["baseline", "agent"]
 
 
@@ -21,6 +23,10 @@ class Row(BaseModel):
     cited_expected_page: bool | None
     cost: float  # US dollars
     latency_ms: int
+    # Missing in results saved before these fields existed.
+    refusal_reason: str | None = None
+    model_answers: list[ModelAnswer] = []  # unchanged, with the reason each was not accepted
+    shown_pages: list[str] = []  # what the model could read, best first for the baseline
 
 
 class Summary(BaseModel):

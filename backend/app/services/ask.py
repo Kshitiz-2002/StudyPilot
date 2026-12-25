@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import QueryLog
 from app.providers.base import Generation, LLMProvider
-from app.services.citations import check_citations
+from app.services.citations import ModelAnswer, check_citations, find_problem
 from app.services.prompts import ASK_RULES, REFUSAL, ask_prompt
 from app.services.search import SearchHit, search
 from app.tracing import Span, TracedProvider, Tracer, get_tracer
@@ -23,6 +23,9 @@ class AskResult:
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
+    # For the evaluation only. Not saved in the database or sent to the student.
+    model_answer: ModelAnswer
+    shown: list[SearchHit]
     trace_id: str | None = None
 
 
@@ -65,17 +68,19 @@ def _answer(
 
     answer, cited = check_citations(reply.text.strip(), hits)
     # An answer without a real source is treated as a refusal: the student couldn't check it.
-    refused = REFUSAL in answer or not cited
-    if refused:
+    problem = find_problem(reply.text, hits) if hits else "nothing_found"
+    if problem:
         answer, cited = REFUSAL_MESSAGE, []
 
     return AskResult(
         answer=answer,
         cited=cited,
-        refused=refused,
+        refused=problem is not None,
         prompt_tokens=reply.prompt_tokens,
         completion_tokens=reply.completion_tokens,
         latency_ms=round((time.perf_counter() - start) * 1000),
+        model_answer=ModelAnswer(reply.text, problem),
+        shown=hits,
     )
 
 

@@ -82,6 +82,8 @@ def ask(
         answer, cited, refused = result.answer, result.cited, result.refused
         tokens = (result.prompt_tokens, result.completion_tokens)
         latency, trace_id = result.latency_ms, result.trace_id
+        model_answers, shown = [result.model_answer], result.shown
+        refusal_reason = result.model_answer.problem
     else:
         done = run_agent(db, provider, user_id, question.question, uuid4(), tracer=tracer)
         answer, cited = done.run.answer or "", done.cited
@@ -89,6 +91,11 @@ def ask(
         refused = done.run.stop_reason != "answered"
         tokens = (done.run.prompt_tokens, done.run.completion_tokens)
         latency, trace_id = done.run.latency_ms, done.trace_id
+        model_answers, shown = done.model_answers, done.shown
+        if done.run.stop_reason == "refused":
+            refusal_reason = "model_refused"
+        else:
+            refusal_reason = done.run.stop_reason if refused else None  # which limit ended it
 
     row = Row(
         question_id=question.id,
@@ -101,6 +108,9 @@ def ask(
         cited_expected_page=None,
         cost=sum(cost(*tokens).values()),
         latency_ms=latency,
+        refusal_reason=refusal_reason,
+        model_answers=model_answers,
+        shown_pages=list(dict.fromkeys(hit.label for hit in shown)),
     )
     if question.kind == "none":
         tracer.score(trace_id, "right_refusal", float(refused))
@@ -120,8 +130,8 @@ def ask(
 
 def verdict(row: Row) -> str:
     if row.kind == "none":
-        return "right refusal" if row.refused else "should have refused"
-    return "correct" if row.correct else f"wrong ({row.judge_reason})"
+        return f"right refusal ({row.refusal_reason})" if row.refused else "should have refused"
+    return "correct" if row.correct else f"wrong ({row.refusal_reason or row.judge_reason})"
 
 
 def main() -> None:
@@ -131,6 +141,9 @@ def main() -> None:
     parser.add_argument("--pause", type=float, default=0, help="seconds between questions")
     args = parser.parse_args()
 
+    folder = FOLDER / "results"
+    if (folder / f"{args.name}.json").exists():
+        sys.exit(f"Results named {args.name!r} exist already. Choose another --name.")
     provider = get_provider()
     if provider.model == "fake":
         sys.exit("LLM_PROVIDER is fake. Its answers would make meaningless results.")
@@ -140,7 +153,6 @@ def main() -> None:
         report, rows = evaluate(db, provider, load_questions(args.questions), tracer, args.pause)
     tracer.shutdown()
 
-    folder = FOLDER / "results"
     folder.mkdir(exist_ok=True)
     (folder / f"{args.name}.json").write_text(report.model_dump_json(indent=2) + "\n")
     (folder / f"{args.name}.md").write_text(to_markdown(report), encoding="utf-8")

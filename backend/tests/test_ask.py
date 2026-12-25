@@ -29,14 +29,22 @@ def test_answer_has_checked_citations_and_is_logged(db: Session, add_document: A
     assert log.prompt_tokens > 0
 
 
-@pytest.mark.parametrize("reply", ["NOT_IN_DOCUMENTS", "Paris is the capital of France."])
-def test_refuses_when_model_refuses_or_cites_nothing(
-    db: Session, add_document: AddDocument, reply: str
+@pytest.mark.parametrize(
+    ("reply", "problem"),
+    [
+        ("NOT_IN_DOCUMENTS", "model_refused"),
+        ("Paris is the capital of France.", "no_citation"),
+        ("Paris is the capital of France [Atlas, p. 5].", "invalid_citation"),
+    ],
+)
+def test_refuses_and_says_why(
+    db: Session, add_document: AddDocument, reply: str, problem: str
 ) -> None:
     document = add_document(["Agents explore."])
     result = answer_question(db, FakeProvider([reply]), document.user_id, "Capital of France?")
     assert result.refused
     assert "Paris" not in result.answer
+    assert (result.model_answer.text, result.model_answer.problem) == (reply, problem)
 
 
 def test_no_documents_means_no_llm_call(db: Session, add_document: AddDocument) -> None:
