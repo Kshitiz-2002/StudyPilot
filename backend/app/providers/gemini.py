@@ -1,6 +1,7 @@
 """Google Gemini."""
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -19,20 +20,30 @@ T = TypeVar("T")
 # About 25,000 tokens per request, which stays under the free tier's per-minute limit.
 EMBED_BATCH = 50
 RETRY_CODES = {429, 500, 503}
+CALL_TIMEOUT = 30  # seconds for one attempt
+# With someone waiting, start no new attempt after this many seconds. The longest possible wait
+# is then about 50 seconds: an attempt that starts just before this and runs into its timeout.
+PATIENCE = 20
 
 
 class GeminiProvider:
-    def __init__(self, client: Any = None, sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(
+        self,
+        client: Any = None,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         if client is None:
             if settings.gemini_api_key is None:
                 raise ProviderError("GEMINI_API_KEY is not set.")
             client = genai.Client(
                 api_key=settings.gemini_api_key.get_secret_value(),
-                http_options=types.HttpOptions(timeout=60_000),  # milliseconds
+                http_options=types.HttpOptions(timeout=CALL_TIMEOUT * 1000),  # milliseconds
             )
         self.model = settings.gemini_model
         self._client = client
-        self._sleep = sleep  # replaced in tests, so they don't really wait
+        self._sleep = sleep  # both replaced in tests, so they don't really wait
+        self._clock = clock
 
     def embed(self, texts: list[str], for_query: bool = False) -> list[list[float]]:
         # A background upload can wait out a rate limit. A person asking a question can't.
@@ -54,6 +65,7 @@ class GeminiProvider:
                 model=settings.gemini_embedding_model, contents=texts, config=config
             ),
             attempts,
+            patience=PATIENCE if for_query else math.inf,
         )
         return [embedding.values for embedding in response.embeddings]
 
@@ -71,6 +83,7 @@ class GeminiProvider:
                 model=self.model, contents=prompt, config=config
             ),
             attempts=3,
+            patience=PATIENCE,
         )
         if not response.text:
             raise ProviderError("The provider returned an empty answer.")
@@ -83,13 +96,15 @@ class GeminiProvider:
             + (usage.thoughts_token_count or 0),
         )
 
-    def _with_retry(self, call: Callable[[], T], attempts: int) -> T:
+    def _with_retry(self, call: Callable[[], T], attempts: int, patience: float) -> T:
         """Try again after 2, 4, 8... seconds, but only for errors that may go away."""
+        started = self._clock()
         for attempt in range(1, attempts + 1):
             try:
                 return call()
             except errors.APIError as exc:
-                if exc.code not in RETRY_CODES or attempt == attempts:
+                out_of_time = self._clock() - started + 2**attempt > patience
+                if exc.code not in RETRY_CODES or attempt == attempts or out_of_time:
                     raise ProviderError(f"Gemini failed with status {exc.code}.") from exc
                 logger.warning("Gemini status %s, attempt %s", exc.code, attempt)
                 self._sleep(2**attempt)

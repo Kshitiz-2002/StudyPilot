@@ -68,6 +68,23 @@ def test_gives_up_after_the_last_attempt() -> None:
         provider.generate("hello")
 
 
+def test_a_waiting_person_gets_no_late_retries() -> None:
+    times = iter([0.0, 19.0])  # the first attempt took 19 of the 20 seconds
+    waits: list[float] = []
+    client = FakeGeminiClient(failures=[503] * 9)
+    provider = GeminiProvider(client, sleep=waits.append, clock=lambda: next(times))
+    with pytest.raises(ProviderError, match="503"):
+        provider.generate("hello")
+    assert waits == []
+
+
+def test_a_background_upload_keeps_trying() -> None:
+    clock = iter(range(0, 9000, 60))  # every look at the clock is a minute later
+    client = FakeGeminiClient(failures=[503] * 4)
+    provider = GeminiProvider(client, sleep=lambda _: None, clock=lambda: next(clock))
+    assert len(provider.embed(["text"])) == 1
+
+
 def test_a_bad_key_is_not_retried() -> None:
     waits: list[float] = []
     provider = GeminiProvider(FakeGeminiClient(failures=[400]), sleep=waits.append)
