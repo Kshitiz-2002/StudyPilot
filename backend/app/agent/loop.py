@@ -20,6 +20,7 @@ from app.services.search import SearchHit
 from app.services.structured import BadOutputError, generate_json
 from app.tools.context import ToolContext
 from app.tools.registry import TOOLS, ToolError, call_tool
+from app.tracing import Span, TracedProvider, Tracer, get_tracer
 
 COULD_NOT_FINISH = "I couldn't finish this request. Try asking for one part at a time."
 
@@ -32,6 +33,7 @@ class AgentResult:
     run: AgentRun
     cited: list[SearchHit]
     steps: int
+    trace_id: str | None = None
 
 
 def run_agent(
@@ -41,14 +43,34 @@ def run_agent(
     message: str,
     conversation_id: UUID,
     limits: Limits | None = None,
+    tracer: Tracer | None = None,
 ) -> AgentResult:
     """Handle one message from the student."""
+    with (tracer or get_tracer()).start(
+        "agent", "agent run", user_id, message, session=str(conversation_id)
+    ) as span:
+        result = _run(db, provider, user_id, message, conversation_id, limits or Limits(), span)
+        span.record({"answer": result.run.answer, "stop_reason": result.run.stop_reason})
+        result.trace_id = span.trace_id
+        return result
+
+
+def _run(
+    db: Session,
+    provider: LLMProvider,
+    user_id: int,
+    message: str,
+    conversation_id: UUID,
+    limits: Limits,
+    span: Span,
+) -> AgentResult:
+    provider = TracedProvider(provider, span)
     history = earlier_runs(db, user_id, conversation_id)
     conversation = [(run.message, run.answer or "") for run in history]
     documents, open_questions = _student_data(db, user_id)
 
     trace = Trace(db, user_id, conversation_id, message)
-    budget = Budget(limits or Limits())
+    budget = Budget(limits)
     context = ToolContext(
         db=db,
         provider=provider,
@@ -96,7 +118,9 @@ def run_agent(
             arguments: dict[str, Any] | None = None
             try:
                 arguments = _parse_input(action.tool_input)
-                output = call_tool(action.tool_name, arguments, context)
+                with span.child("tool", action.tool_name, arguments) as tool_span:
+                    output = call_tool(action.tool_name, arguments, context)
+                    tool_span.record(output.summary())
             except ToolError as exc:
                 # The model sees what went wrong and can correct itself on the next turn.
                 trace.add_step(context.usage, action.tool_name, arguments, error=str(exc))

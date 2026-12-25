@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     agent_max_tokens: int = 30_000
     agent_max_seconds: float = 60
 
+    # Paid prices for gemini-3.8-flash from 1 January 2027 (half that before), in US dollars.
+    input_price_per_million: float = 1.50
+    output_price_per_million: float = 7.50
+
+    # Optional. Without both keys, tracing is off.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+
     # Must match the size of the vector column in the database.
     embedding_dim: int = 768
 

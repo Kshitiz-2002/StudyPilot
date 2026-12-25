@@ -21,6 +21,7 @@ TEST_DATABASE = "studypilot_test"
 settings.postgres_db = TEST_DATABASE
 # No test may call the real AI service.
 settings.llm_provider = "fake"
+settings.langfuse_public_key = None
 
 from app.db import SessionLocal  # noqa: E402
 from app.models import Chunk, Document, User  # noqa: E402

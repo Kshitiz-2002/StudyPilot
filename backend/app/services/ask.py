@@ -10,6 +10,7 @@ from app.providers.base import Generation, LLMProvider
 from app.services.citations import check_citations
 from app.services.prompts import ASK_RULES, REFUSAL, ask_prompt
 from app.services.search import SearchHit, search
+from app.tracing import Span, TracedProvider, Tracer, get_tracer
 
 REFUSAL_MESSAGE = "I couldn't find that in your documents."
 
@@ -22,6 +23,7 @@ class AskResult:
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
+    trace_id: str | None = None
 
 
 def answer_question(
@@ -30,9 +32,29 @@ def answer_question(
     user_id: int,
     question: str,
     document_ids: list[int] | None = None,
+    tracer: Tracer | None = None,
+) -> AskResult:
+    with (tracer or get_tracer()).start("span", "ask", user_id, question) as span:
+        result = _answer(db, provider, user_id, question, document_ids, span)
+        span.record({"answer": result.answer, "refused": result.refused})
+        result.trace_id = span.trace_id
+    _log(db, user_id, question, result)
+    return result
+
+
+def _answer(
+    db: Session,
+    provider: LLMProvider,
+    user_id: int,
+    question: str,
+    document_ids: list[int] | None,
+    span: Span,
 ) -> AskResult:
     start = time.perf_counter()
-    hits = search(db, provider, user_id, question, k=5, document_ids=document_ids)
+    provider = TracedProvider(provider, span)
+    with span.child("retriever", "search") as search_span:
+        hits = search(db, provider, user_id, question, k=5, document_ids=document_ids)
+        search_span.record({"chunk_ids": [hit.chunk_id for hit in hits]})
     # Hand the database connection back, so a slow AI reply doesn't keep one busy.
     db.commit()
 
@@ -47,7 +69,7 @@ def answer_question(
     if refused:
         answer, cited = REFUSAL_MESSAGE, []
 
-    result = AskResult(
+    return AskResult(
         answer=answer,
         cited=cited,
         refused=refused,
@@ -55,8 +77,6 @@ def answer_question(
         completion_tokens=reply.completion_tokens,
         latency_ms=round((time.perf_counter() - start) * 1000),
     )
-    _log(db, user_id, question, result)
-    return result
 
 
 def _log(db: Session, user_id: int, question: str, result: AskResult) -> None:
