@@ -92,3 +92,20 @@ class GradeAnswerOutput(ToolOutput):
 
     def summary(self) -> dict[str, Any]:
         return {"question_id": self.question_id, "score": self.score}
+
+
+class GetWeakTopicsInput(ToolInput):
+    limit: int = Field(5, ge=1, le=10)
+
+
+class WeakTopic(BaseModel):
+    topic: str
+    mastery: float = Field(description="0 to 1, from graded answers")
+    attempts: int
+
+
+class GetWeakTopicsOutput(ToolOutput):
+    topics: list[WeakTopic] = Field(description="Weakest first. Empty if nothing is graded yet")
+
+    def summary(self) -> dict[str, Any]:
+        return {"topics": [t.topic for t in self.topics]}

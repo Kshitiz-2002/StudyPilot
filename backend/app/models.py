@@ -156,3 +156,32 @@ class AgentStep(Base):
     completion_tokens: Mapped[int]
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+    __table_args__ = (CheckConstraint("score BETWEEN 0 AND 5", name="ck_quiz_attempts_score"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("quiz_questions.id", ondelete="CASCADE"), index=True
+    )
+    student_answer: Mapped[str]
+    score: Mapped[int]
+    rubric_breakdown: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    feedback: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class TopicMastery(Base):
+    """How well a student knows a topic, from 0 to 1. Kept when a document is deleted."""
+
+    __tablename__ = "topic_mastery"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    topic: Mapped[str] = mapped_column(primary_key=True)
+    mastery: Mapped[float]
+    attempts: Mapped[int]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())

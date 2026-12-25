@@ -135,3 +135,11 @@ class RunDetails(BaseModel):
     stop_reason: str | None
     latency_ms: int
     steps: list[RunStep]
+
+
+class TopicProgress(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    topic: str
+    mastery: float
+    attempts: int

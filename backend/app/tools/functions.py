@@ -6,10 +6,13 @@ from app.errors import AppError
 from app.models import Chunk, Document
 from app.services.chunker import join_chunks
 from app.services.documents import get_document
+from app.services.memory import record_attempt, topic_progress
 from app.services.quiz import generate_questions, get_question, grade
 from app.services.search import SearchHit, search
 from app.tools.context import ToolContext
 from app.tools.schemas import (
+    GetWeakTopicsInput,
+    GetWeakTopicsOutput,
     GradeAnswerInput,
     GradeAnswerOutput,
     MakeQuizInput,
@@ -20,6 +23,7 @@ from app.tools.schemas import (
     ReadPageOutput,
     SearchNotesInput,
     SearchNotesOutput,
+    WeakTopic,
 )
 
 
@@ -90,6 +94,7 @@ def grade_answer(context: ToolContext, args: GradeAnswerInput) -> GradeAnswerOut
     question = get_question(context.db, context.user_id, args.question_id)
     _check_student_wrote_it(context, args.student_answer)
     result = grade(context.provider, context.usage, question, args.student_answer)
+    record_attempt(context.db, question, args.student_answer, result)
     return GradeAnswerOutput(
         question_id=question.id,
         score=result.score,
@@ -119,3 +124,13 @@ def _check_student_wrote_it(context: ToolContext, answer: str) -> None:
             "not_the_students_words",
             "student_answer must be copied word for word from the student's message.",
         )
+
+
+def get_weak_topics(context: ToolContext, args: GetWeakTopicsInput) -> GetWeakTopicsOutput:
+    rows = topic_progress(context.db, context.user_id, args.limit)
+    return GetWeakTopicsOutput(
+        topics=[
+            WeakTopic(topic=row.topic, mastery=round(row.mastery, 2), attempts=row.attempts)
+            for row in rows
+        ]
+    )

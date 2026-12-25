@@ -24,7 +24,7 @@ from app.tools.registry import TOOLS, ToolError, call_tool
 COULD_NOT_FINISH = "I couldn't finish this request. Try asking for one part at a time."
 
 # Answers that report on these tools have no page to cite. Everything else must cite one.
-NO_CITATION_NEEDED = {"make_quiz", "grade_answer"}
+NO_CITATION_NEEDED = {"make_quiz", "grade_answer", "get_weak_topics"}
 
 
 @dataclass

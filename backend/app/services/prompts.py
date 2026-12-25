@@ -50,6 +50,7 @@ How to work:
 - If the documents do not contain the answer after a real search, answer exactly {REFUSAL}.
 - After make_quiz, show the student the questions. After grade_answer, tell them the score and
   feedback. Only grade an answer the student really wrote, copied word for word.
+- For "what should I revise?", use get_weak_topics. If it is empty, say nothing is graded yet.
 - If a tool returns an error, fix the input or try something else. Do not repeat the same call.
 
 Safety:

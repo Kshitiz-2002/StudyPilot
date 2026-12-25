@@ -48,6 +48,11 @@ TOOLS: dict[str, Tool] = {
         schemas.GradeAnswerInput,
         functions.grade_answer,
     ),
+    "get_weak_topics": Tool(
+        "List the topics the student scores lowest on, from their graded answers.",
+        schemas.GetWeakTopicsInput,
+        functions.get_weak_topics,
+    ),
 }
 
 
