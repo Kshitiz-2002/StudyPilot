@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     gemini_embedding_model: str = "gemini-embedding-001"
 
+    # The address users reach the app at. MCP requests for other hosts are refused.
+    public_host: str = "localhost:8000"
+
     llm_requests_per_minute: int = 20  # per user
 
     # Limits for one agent run
