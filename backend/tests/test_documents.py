@@ -2,9 +2,9 @@ from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.pdfs import make_pdf
 
 from app.routes.documents import MAX_UPLOAD_BYTES, title_from
+from tests.pdfs import make_pdf
 
 DOCUMENTS = "/api/v1/documents"
 NewUser = Callable[[], dict[str, str]]

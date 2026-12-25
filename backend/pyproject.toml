@@ -8,7 +8,7 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
 # Named here so import order is the same whether ruff runs from backend/ or the project root.
-known-first-party = ["app", "eval"]
+known-first-party = ["app", "eval", "tests"]
 known-third-party = ["alembic"]
 
 [tool.mypy]

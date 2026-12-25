@@ -2,7 +2,6 @@ import json
 
 import pytest
 from sqlalchemy.orm import Session
-from tests.replies import final_answer, use_tool
 
 from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
@@ -11,6 +10,7 @@ from eval.check_regression import find_regressions
 from eval.data import FOLDER, Question, load_corpus, load_questions
 from eval.metrics import Report, Summary, percentile, to_markdown
 from eval.run_eval import evaluate
+from tests.replies import final_answer, use_tool
 
 QUESTIONS = load_questions(FOLDER / "questions.jsonl")
 

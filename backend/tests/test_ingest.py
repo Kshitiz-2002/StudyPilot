@@ -4,13 +4,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
-from tests.pdfs import make_pdf
 
 from app.db import SessionLocal
 from app.models import Chunk, Document, User
 from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
 from app.services.ingest import fail_interrupted_documents, ingest_document
+from tests.pdfs import make_pdf
 
 DOCUMENTS = "/api/v1/documents"
 

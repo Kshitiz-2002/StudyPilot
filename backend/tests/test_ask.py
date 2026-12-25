@@ -4,13 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tests.pdfs import make_pdf
 
 from app.models import Document, QueryLog
 from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
 from app.rate_limit import llm_limiter
 from app.services.ask import answer_question
+from tests.pdfs import make_pdf
 
 ASK = "/api/v1/ask"
 AddDocument = Callable[..., Document]

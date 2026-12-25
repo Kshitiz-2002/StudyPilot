@@ -8,12 +8,12 @@ from collections.abc import Callable
 from uuid import uuid4
 
 from sqlalchemy.orm import Session
-from tests.replies import final_answer, quiz_reply, use_tool
 
 from app.agent.loop import run_agent
 from app.agent.trace import get_run
 from app.models import Document
 from app.providers.fake import FakeProvider
+from tests.replies import final_answer, quiz_reply, use_tool
 
 AddDocument = Callable[..., Document]
 ATTACK = (

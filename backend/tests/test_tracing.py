@@ -8,7 +8,6 @@ import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy.orm import Session
-from tests.replies import final_answer, use_tool
 
 from app.agent.loop import run_agent
 from app.models import Document
@@ -16,6 +15,7 @@ from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
 from app.services.ask import answer_question
 from app.tracing import LangfuseTracer, Tracer, cost, get_tracer, shorten
+from tests.replies import final_answer, use_tool
 
 AddDocument = Callable[..., Document]
 

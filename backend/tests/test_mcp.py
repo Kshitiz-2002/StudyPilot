@@ -12,7 +12,6 @@ from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tests.replies import grade_reply, quiz_reply
 
 from app.main import app
 from app.mcp_server import mcp_endpoint
@@ -20,6 +19,7 @@ from app.models import AccessToken, Document
 from app.providers.fake import FakeProvider
 from app.rate_limit import llm_limiter
 from app.services.tokens import create_token
+from tests.replies import grade_reply, quiz_reply
 
 AddDocument = Callable[..., Document]
 

@@ -3,13 +3,13 @@ from collections.abc import Callable
 
 import pytest
 from sqlalchemy.orm import Session
-from tests.replies import grade_reply, quiz_reply
 
 from app.models import Document
 from app.providers.base import Usage
 from app.providers.fake import FakeProvider
 from app.services.quiz import Grade, QuizQuestion, generate_questions, grade
 from app.services.structured import BadOutputError
+from tests.replies import grade_reply, quiz_reply
 
 AddDocument = Callable[..., Document]
 QUESTION = QuizQuestion(question="Why explore?", reference_answer="To find better rewards.")

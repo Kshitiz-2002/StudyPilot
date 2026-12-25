@@ -3,7 +3,6 @@ from typing import Any
 
 import pytest
 from sqlalchemy.orm import Session
-from tests.replies import grade_reply, quiz_reply
 
 from app.models import Document
 from app.providers.base import ProviderError
@@ -11,6 +10,7 @@ from app.providers.fake import FakeProvider
 from app.services.chunker import chunk_page
 from app.tools.context import ToolContext
 from app.tools.registry import TOOLS, ToolError, call_tool
+from tests.replies import grade_reply, quiz_reply
 
 AddDocument = Callable[..., Document]
 

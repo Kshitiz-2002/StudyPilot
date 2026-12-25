@@ -5,8 +5,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tests.pdfs import make_pdf
-from tests.replies import final_answer, grade_reply, quiz_reply, use_tool
 
 from app.agent.budget import Budget, Limits
 from app.agent.loop import AgentResult, run_agent
@@ -14,6 +12,8 @@ from app.agent.trace import get_run
 from app.models import AgentRun, AgentStep, Document
 from app.providers.base import ProviderError, Usage
 from app.providers.fake import FakeProvider
+from tests.pdfs import make_pdf
+from tests.replies import final_answer, grade_reply, quiz_reply, use_tool
 
 AddDocument = Callable[..., Document]
 PAGES = ["Agents explore to find rewards.", "Greedy agents exploit what they know."]

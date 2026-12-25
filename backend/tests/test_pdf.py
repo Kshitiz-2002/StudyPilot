@@ -1,9 +1,9 @@
 from pathlib import Path
 
 import pytest
-from tests.pdfs import make_pdf
 
 from app.services.pdf import PdfError, extract_pages
+from tests.pdfs import make_pdf
 
 
 def save(tmp_path: Path, content: bytes) -> Path:

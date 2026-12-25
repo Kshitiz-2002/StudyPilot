@@ -5,7 +5,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from tests.replies import final_answer, quiz_reply, use_tool
 
 from app.agent.loop import run_agent
 from app.models import Document, QuizAttempt, QuizQuestion
@@ -15,6 +14,7 @@ from app.services.memory import record_attempt, topic_progress
 from app.services.quiz import Grade, Rubric, generate_questions
 from app.tools.context import ToolContext
 from app.tools.registry import ToolError, call_tool
+from tests.replies import final_answer, quiz_reply, use_tool
 
 AddDocument = Callable[..., Document]
 
