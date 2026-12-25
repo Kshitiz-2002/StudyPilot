@@ -1,6 +1,8 @@
 """Database tables. Every change here needs a matching migration in alembic/versions."""
 
 from datetime import datetime
+from typing import Any
+from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -15,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.config import settings
@@ -115,4 +117,42 @@ class QuizQuestion(Base):
     difficulty: Mapped[str]
     question: Mapped[str]
     reference_answer: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AgentRun(Base):
+    """One message to the agent and what came of it."""
+
+    __tablename__ = "agent_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[UUID] = mapped_column(index=True)
+    message: Mapped[str]
+    answer: Mapped[str | None]  # empty until the run ends
+    cited_chunk_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
+    stop_reason: Mapped[str | None]  # empty while running
+    prompt_tokens: Mapped[int] = mapped_column(server_default="0")
+    completion_tokens: Mapped[int] = mapped_column(server_default="0")
+    latency_ms: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AgentStep(Base):
+    """The trace: one row per turn of the loop."""
+
+    __tablename__ = "agent_steps"
+    __table_args__ = (UniqueConstraint("run_id", "step_index", name="uq_agent_steps_run_id_step"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("agent_runs.id", ondelete="CASCADE"))
+    step_index: Mapped[int]
+    tool_name: Mapped[str | None]  # empty when the step was a final answer
+    tool_input: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Ids and scores only. Copying document text here would keep it after a delete.
+    result_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None]
+    prompt_tokens: Mapped[int]
+    completion_tokens: Mapped[int]
+    latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

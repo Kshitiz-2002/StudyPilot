@@ -1,0 +1,142 @@
+"""The agent: ask the model what to do, do it, show it the result, repeat."""
+
+import json
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.agent.actions import AgentAction
+from app.agent.budget import Budget, Limits
+from app.agent.trace import Trace, earlier_runs
+from app.models import AgentRun, Document, QuizQuestion
+from app.providers.base import LLMProvider, ProviderError
+from app.services.ask import REFUSAL_MESSAGE
+from app.services.citations import check_citations
+from app.services.prompts import REFUSAL, agent_prompt, agent_step, agent_system_prompt
+from app.services.search import SearchHit
+from app.services.structured import BadOutputError, generate_json
+from app.tools.context import ToolContext
+from app.tools.registry import TOOLS, ToolError, call_tool
+
+COULD_NOT_FINISH = "I couldn't finish this request. Try asking for one part at a time."
+
+# Answers that report on these tools have no page to cite. Everything else must cite one.
+NO_CITATION_NEEDED = {"make_quiz", "grade_answer"}
+
+
+@dataclass
+class AgentResult:
+    run: AgentRun
+    cited: list[SearchHit]
+    steps: int
+
+
+def run_agent(
+    db: Session,
+    provider: LLMProvider,
+    user_id: int,
+    message: str,
+    conversation_id: UUID,
+    limits: Limits | None = None,
+) -> AgentResult:
+    """Handle one message from the student."""
+    history = earlier_runs(db, user_id, conversation_id)
+    conversation = [(run.message, run.answer or "") for run in history]
+    documents, open_questions = _student_data(db, user_id)
+
+    trace = Trace(db, user_id, conversation_id, message)
+    budget = Budget(limits or Limits())
+    context = ToolContext(
+        db=db,
+        provider=provider,
+        user_id=user_id,
+        student_messages=[said for said, _ in conversation] + [message],
+    )
+    system = agent_system_prompt(
+        {name: (t.description, t.input_model.model_json_schema()) for name, t in TOOLS.items()}
+    )
+    steps: list[str] = []  # what the model sees of its own work so far
+    tools_used: set[str] = set()
+
+    def finish(answer: str, cited: list[SearchHit], reason: str) -> AgentResult:
+        trace.finish(context.usage, answer, cited, reason)
+        return AgentResult(trace.run, cited, budget.steps)
+
+    def record(call: str, result: str, failed: bool = False) -> None:
+        budget.count_step(failed)
+        steps.append(agent_step(budget.steps, call, result))
+
+    try:
+        while (stop_reason := budget.used_up(context.usage)) is None:
+            prompt = agent_prompt(documents, open_questions, conversation, message, steps)
+            try:
+                action = generate_json(provider, context.usage, prompt, AgentAction, system)
+            except BadOutputError:
+                error = "Your reply was not a valid action."
+                trace.add_step(context.usage, error=error)
+                record("invalid reply", error, failed=True)
+                continue
+
+            if action.action == "answer":
+                answer, cited = check_citations(action.answer.strip(), list(context.seen.values()))
+                if REFUSAL in answer:
+                    trace.add_step(context.usage)
+                    return finish(REFUSAL_MESSAGE, [], "refused")
+                if answer and (cited or tools_used & NO_CITATION_NEEDED):
+                    trace.add_step(context.usage)
+                    return finish(answer, cited, "answered")
+                error = f"The answer cites no passage you were shown. Search, or answer {REFUSAL}."
+                trace.add_step(context.usage, error=error)
+                record("answer", error, failed=True)
+                continue
+
+            arguments: dict[str, Any] | None = None
+            try:
+                arguments = _parse_input(action.tool_input)
+                output = call_tool(action.tool_name, arguments, context)
+            except ToolError as exc:
+                # The model sees what went wrong and can correct itself on the next turn.
+                trace.add_step(context.usage, action.tool_name, arguments, error=str(exc))
+                record(f"{action.tool_name}({action.tool_input})", f"Error: {exc}", failed=True)
+            else:
+                tools_used.add(action.tool_name)
+                trace.add_step(context.usage, action.tool_name, arguments, output.summary())
+                record(f"{action.tool_name}({action.tool_input})", output.model_dump_json())
+    except ProviderError:
+        finish(COULD_NOT_FINISH, [], "llm_error")
+        raise  # becomes a 502 response
+
+    return finish(COULD_NOT_FINISH, [], stop_reason)
+
+
+def _parse_input(text: str) -> dict[str, Any]:
+    try:
+        arguments = json.loads(text or "{}")
+    except json.JSONDecodeError as exc:
+        raise ToolError(f"tool_input is not valid JSON: {exc}") from exc
+    if not isinstance(arguments, dict):
+        raise ToolError("tool_input must be a JSON object.")
+    return arguments
+
+
+def _student_data(db: Session, user_id: int) -> tuple[list[str], list[str]]:
+    """What the model needs to know up front: which documents and quiz questions exist."""
+    documents = db.scalars(
+        select(Document)
+        .where(Document.user_id == user_id, Document.status == "ready")
+        .order_by(Document.id.desc())
+        .limit(50)
+    )
+    questions = db.scalars(
+        select(QuizQuestion)
+        .where(QuizQuestion.user_id == user_id)
+        .order_by(QuizQuestion.id.desc())
+        .limit(10)
+    )
+    return (
+        [f"document_id {d.id}: {d.title} ({d.page_count} pages)" for d in documents],
+        [f"question_id {q.id}: {q.question}" for q in questions],
+    )

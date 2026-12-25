@@ -1,7 +1,8 @@
 """Shapes of the JSON that goes in and out of the API."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
+from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
@@ -91,3 +92,46 @@ class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
     refused: bool
+
+
+class AgentRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=5000)
+    conversation_id: UUID | None = None
+
+
+class TokenUsage(BaseModel):
+    steps: int
+    prompt_tokens: int
+    completion_tokens: int
+
+
+class AgentResponse(BaseModel):
+    run_id: int
+    conversation_id: UUID
+    answer: str
+    citations: list[Citation]
+    refused: bool
+    stop_reason: str
+    usage: TokenUsage
+
+
+class RunStep(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    step_index: int
+    tool_name: str | None
+    tool_input: dict[str, Any] | None
+    result_summary: dict[str, Any] | None
+    error: str | None
+    prompt_tokens: int
+    completion_tokens: int
+    latency_ms: int
+
+
+class RunDetails(BaseModel):
+    id: int
+    message: str
+    answer: str | None
+    stop_reason: str | None
+    latency_ms: int
+    steps: list[RunStep]

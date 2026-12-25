@@ -34,6 +34,11 @@ class Settings(BaseSettings):
 
     llm_requests_per_minute: int = 20  # per user
 
+    # Limits for one agent run
+    agent_max_steps: int = 8
+    agent_max_tokens: int = 30_000
+    agent_max_seconds: float = 60
+
     # Must match the size of the vector column in the database.
     embedding_dim: int = 768
 

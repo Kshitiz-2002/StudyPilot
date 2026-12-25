@@ -16,3 +16,13 @@ def quiz_reply(*items: tuple[int, str, str]) -> str:
         for number, topic, question in items
     ]
     return json.dumps({"questions": questions})
+
+
+def use_tool(name: str, **arguments: Any) -> str:
+    return json.dumps(
+        {"action": "use_tool", "tool_name": name, "tool_input": json.dumps(arguments)}
+    )
+
+
+def final_answer(text: str) -> str:
+    return json.dumps({"action": "answer", "answer": text})
