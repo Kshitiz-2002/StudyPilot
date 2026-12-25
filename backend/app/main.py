@@ -1,10 +1,9 @@
-import fastapi
-from app.routes.health import router as health_router
+from fastapi import FastAPI
 
-app = fastapi.FastAPI(
-    title="StudyPilot API",
-    description="API for StudyPilot application",
-    version="1.0.0",
-)
+from app.errors import add_error_handlers
+from app.routes import health
 
-app.include_router(health_router, prefix="/api/v1")
+app = FastAPI(title="StudyPilot API", version="0.1.0")
+add_error_handlers(app)
+
+app.include_router(health.router, prefix="/api/v1")
