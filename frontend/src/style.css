@@ -1,0 +1,245 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#fbfbf9, #171917);
+  --surface: light-dark(#ffffff, #212421);
+  --text: light-dark(#1d211e, #e9ece8);
+  --muted: light-dark(#5d665f, #a2aba4);
+  --line: light-dark(#dcdfd9, #3a3f3b);
+  --accent: light-dark(#1f6b4a, #7fd1a8);
+  --on-accent: light-dark(#ffffff, #10231a);
+  --bad: light-dark(#a8321f, #f09a88);
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0 0 1rem;
+}
+h2 {
+  font-size: 1.1rem;
+}
+small,
+.muted {
+  color: var(--muted);
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.6rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-right: auto;
+}
+nav button {
+  border-color: transparent;
+}
+nav button[aria-current] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.login {
+  max-width: 22rem;
+  padding-top: 12vh;
+}
+.login form {
+  display: grid;
+  gap: 0.9rem;
+  margin: 1.5rem 0 1rem;
+}
+.login label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.upload {
+  display: block;
+  padding: 1rem;
+  border: 1px dashed var(--muted);
+  border-radius: 8px;
+}
+.upload input {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  border: 0;
+  padding: 0;
+  background: none;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+}
+.list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.list small {
+  display: block;
+}
+.status.ready {
+  color: var(--accent);
+}
+.failed,
+[role="alert"] {
+  color: var(--bad);
+}
+.mastery {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+progress {
+  accent-color: var(--accent);
+  width: 8rem;
+}
+
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+}
+.row input {
+  flex: 1;
+  min-width: 0;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chat article {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.chat article p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.chat .student {
+  margin-left: 15%;
+  background: light-dark(#e6efe9, #2a3a31);
+}
+.chat .tutor {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+details {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+blockquote {
+  margin: 0.4rem 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+code {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.steps code {
+  display: block;
+  color: var(--muted);
+}
+.composer {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  background: var(--background);
+}
+.composer textarea {
+  resize: vertical;
+}
+.quick {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.new-token {
+  padding: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.new-token code {
+  display: block;
+  margin-top: 0.4rem;
+  user-select: all;
+}
