@@ -10,4 +10,4 @@ Work that needs a key, an account or a person. Nothing here has been faked.
 | Public deployment | an AWS server and a domain | follow the [runbook](runbook.md) |
 | Rollback, backup and restore tests | a stack whose data may be deleted | run `deploy/release.sh` with a broken image, then a backup and restore |
 
-The free tier's rate limit is tight: the full run took about 20 minutes with `--pause 8`, and still lost three questions.
+The free tier's rate limit is tight: the full run took about 13 minutes with `--pause 8`, and still lost three questions.
