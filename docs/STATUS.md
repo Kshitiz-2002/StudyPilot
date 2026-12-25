@@ -1,6 +1,6 @@
 # Status
 
-As of 25 December 2026. All planned features are built, and the main flows have run against real Gemini. The full evaluation has not. [BLOCKED](BLOCKED.md) lists what is missing.
+As of 25 December 2026. All planned features are built, and the main flows have run against real Gemini, including the full evaluation. Its questions still need a human check. [BLOCKED](BLOCKED.md) lists what is missing.
 
 ## Test output
 
@@ -30,10 +30,33 @@ All checks passed!
 
 ## Real model runs
 
-The configured model, `gemini-3.8-flash`, answered none of my test calls: they ended in 503, 504 or 429 errors. These runs used `gemini-3.5-flash-lite` and real embeddings.
+All runs used `gemini-3.5-flash-lite`, now the default. `gemini-3.8-flash` answered none of my test calls: they ended in 503, 504 or 429 errors.
 
 - One PDF was uploaded, searched and asked about. The agent compared two pages, wrote a quiz question, graded the answer and named the weak topic.
-- The 10-question evaluation ran twice.
+- The 50-question evaluation ran once, after two runs of 10 questions.
+
+### Full evaluation
+
+47 questions ran in one go. The other three hit rate limits and were run separately right after. Together:
+
+| Metric | Target | Baseline | Agent | Agent meets it |
+|---|---|---|---|---|
+| Accuracy, several pages | agent 15 points above baseline | 10/12 | 12/12 | yes, by 17 points |
+| Accuracy, all answerable | 0.80 and no worse than baseline | 40/42 | 42/42 | yes |
+| Cites an expected page | 0.90 of answers | 40/40 | 42/42 | yes |
+| Refusals | 7 of 8 | 8/8 | 8/8 | yes |
+| Cost per question (47) | 5 times the baseline | $0.00033 | $0.00135 | yes, 4.1 times |
+| Latency p95 (47) | baseline 5 s, agent 20 s | 5.0 s | 8.2 s | yes; the baseline misses by 10 ms |
+
+- Both baseline misses were refusals. For one, its single search missed a page that the agent found. For the other, it had both pages and refused anyway.
+- The gap is two questions, so chance could explain it.
+- An agent this close to perfect means that the questions are too easy to show its limits.
+- Latency includes waits for Gemini's rate limits.
+- One tool description was changed after an earlier run on 10 of these questions.
+
+Results: [47 questions](../backend/eval/results/full.md), [the other three](../backend/eval/results/full_missing.md)
+
+### Earlier runs of 10 questions
 
 | Run | Baseline correct | Agent correct | Right refusals, both | Note |
 |---|---|---|---|---|
@@ -73,7 +96,7 @@ About 40 ms of the first two seems to come from how the load tool sends requests
 
 ## Not checked
 
-- Answers from `gemini-3.8-flash`, and traces arriving in Langfuse
+- Traces arriving in Langfuse
 - HTTPS certificates, the server setup script and the deploy workflow
 - Rollback, backup and restore
 - The CI result on GitHub after the latest pushes

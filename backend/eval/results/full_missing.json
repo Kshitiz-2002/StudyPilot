@@ -1,0 +1,31 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-25",
+  "questions": 3,
+  "unreviewed_questions": 3,
+  "failed_calls": 0,
+  "systems": {
+    "baseline": {
+      "answerable": 2,
+      "correct": 2,
+      "cited_expected_page": 2,
+      "wrong_refusals": 0,
+      "unanswerable": 1,
+      "right_refusals": 1,
+      "cost_per_question": 0.00034740000000000004,
+      "p50_ms": 966,
+      "p95_ms": 973
+    },
+    "agent": {
+      "answerable": 2,
+      "correct": 2,
+      "cited_expected_page": 2,
+      "wrong_refusals": 0,
+      "unanswerable": 1,
+      "right_refusals": 1,
+      "cost_per_question": 0.0015332333333333333,
+      "p50_ms": 2866,
+      "p95_ms": 5322
+    }
+  }
+}
