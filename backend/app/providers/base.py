@@ -13,6 +13,22 @@ class Generation:
     completion_tokens: int
 
 
+@dataclass
+class Usage:
+    """Adds up the tokens of several calls."""
+
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+
+    def add(self, reply: Generation) -> None:
+        self.prompt_tokens += reply.prompt_tokens
+        self.completion_tokens += reply.completion_tokens
+
+    @property
+    def total(self) -> int:
+        return self.prompt_tokens + self.completion_tokens
+
+
 class ProviderError(Exception):
     """The provider failed: no key, no network, over quota, or an empty reply."""
 

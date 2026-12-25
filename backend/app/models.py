@@ -98,3 +98,21 @@ class QueryLog(Base):
     completion_tokens: Mapped[int]
     latency_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class QuizQuestion(Base):
+    """A generated question. The reference answer stays on the server until it is used to grade."""
+
+    __tablename__ = "quiz_questions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    page: Mapped[int]
+    topic: Mapped[str]
+    difficulty: Mapped[str]
+    question: Mapped[str]
+    reference_answer: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
