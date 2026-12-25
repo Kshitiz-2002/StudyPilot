@@ -41,10 +41,37 @@ def test_refuses_and_says_why(
     db: Session, add_document: AddDocument, reply: str, problem: str
 ) -> None:
     document = add_document(["Agents explore."])
-    result = answer_question(db, FakeProvider([reply]), document.user_id, "Capital of France?")
+    result = answer_question(
+        db, FakeProvider([reply, reply]), document.user_id, "Capital of France?"
+    )
     assert result.refused
     assert "Paris" not in result.answer
-    assert (result.model_answer.text, result.model_answer.problem) == (reply, problem)
+    assert (result.model_answers[0].text, result.model_answers[0].problem) == (reply, problem)
+
+
+def test_one_retry_after_a_rejected_citation(db: Session, add_document: AddDocument) -> None:
+    document = add_document(["Agents explore."], title="RL")
+    good, bad = "They explore [RL, p. 1].", "They explore [RL, p. 7]."
+
+    provider = FakeProvider([bad, good])
+    result = answer_question(db, provider, document.user_id, "What do agents do?")
+    assert result.answer == good
+    assert "rejected" in provider.prompts[1]
+    # Both calls are paid for.
+    single = answer_question(db, FakeProvider([good]), document.user_id, "What do agents do?")
+    assert result.prompt_tokens > 2 * single.prompt_tokens
+    assert result.completion_tokens > single.completion_tokens
+
+    provider = FakeProvider([bad, bad, good])
+    assert answer_question(db, provider, document.user_id, "What do agents do?").refused
+    assert len(provider.prompts) == 2
+
+
+def test_a_refusal_is_not_retried(db: Session, add_document: AddDocument) -> None:
+    provider = FakeProvider(["NOT_IN_DOCUMENTS", "They explore [RL, p. 1]."])
+    document = add_document(["Agents explore."], title="RL")
+    assert answer_question(db, provider, document.user_id, "What do agents do?").refused
+    assert len(provider.prompts) == 1
 
 
 def test_no_documents_means_no_llm_call(db: Session, add_document: AddDocument) -> None:

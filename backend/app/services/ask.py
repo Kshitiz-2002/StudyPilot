@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.models import QueryLog
-from app.providers.base import Generation, LLMProvider
-from app.services.citations import ModelAnswer, check_citations, find_problem
-from app.services.prompts import ASK_RULES, REFUSAL, ask_prompt
+from app.providers.base import LLMProvider, Usage
+from app.services.citations import ModelAnswer, can_retry, check_citations, find_problem
+from app.services.prompts import ASK_RULES, CITATION_REJECTED, REFUSAL, ask_prompt
 from app.services.search import SearchHit, search
 from app.tracing import Span, TracedProvider, Tracer, get_tracer
 
@@ -24,7 +24,7 @@ class AskResult:
     completion_tokens: int
     latency_ms: int
     # For the evaluation only. Not saved in the database or sent to the student.
-    model_answer: ModelAnswer
+    model_answers: list[ModelAnswer]  # two if the first one was rejected
     shown: list[SearchHit]
     trace_id: str | None = None
 
@@ -61,25 +61,38 @@ def _answer(
     # Hand the database connection back, so a slow AI reply doesn't keep one busy.
     db.commit()
 
-    if hits:
-        reply = provider.generate(ask_prompt(question, hits), system=ASK_RULES)
-    else:
-        reply = Generation(REFUSAL, 0, 0)  # nothing to read, so don't pay for a call
+    usage = Usage()
+    model_answers: list[ModelAnswer] = []
 
-    answer, cited = check_citations(reply.text.strip(), hits)
+    def generate(prompt: str) -> str:
+        reply = provider.generate(prompt, system=ASK_RULES)
+        usage.add(reply)
+        model_answers.append(ModelAnswer(reply.text, find_problem(reply.text, hits)))
+        return reply.text
+
+    if hits:
+        prompt = ask_prompt(question, hits)
+        text = generate(prompt)
+        while can_retry(model_answers):
+            text = generate(f"{prompt}\n\n{CITATION_REJECTED}")
+    else:
+        text = REFUSAL  # nothing to read, so don't pay for a call
+        model_answers.append(ModelAnswer(text, "nothing_found"))
+
+    answer, cited = check_citations(text, hits)
     # An answer without a real source is treated as a refusal: the student couldn't check it.
-    problem = find_problem(reply.text, hits) if hits else "nothing_found"
-    if problem:
+    refused = model_answers[-1].problem is not None
+    if refused:
         answer, cited = REFUSAL_MESSAGE, []
 
     return AskResult(
         answer=answer,
         cited=cited,
-        refused=problem is not None,
-        prompt_tokens=reply.prompt_tokens,
-        completion_tokens=reply.completion_tokens,
+        refused=refused,
+        prompt_tokens=usage.prompt_tokens,
+        completion_tokens=usage.completion_tokens,
         latency_ms=round((time.perf_counter() - start) * 1000),
-        model_answer=ModelAnswer(reply.text, problem),
+        model_answers=model_answers,
         shown=hits,
     )
 

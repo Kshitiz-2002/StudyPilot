@@ -82,8 +82,8 @@ def ask(
         answer, cited, refused = result.answer, result.cited, result.refused
         tokens = (result.prompt_tokens, result.completion_tokens)
         latency, trace_id = result.latency_ms, result.trace_id
-        model_answers, shown = [result.model_answer], result.shown
-        refusal_reason = result.model_answer.problem
+        model_answers, shown = result.model_answers, result.shown
+        refusal_reason = result.model_answers[-1].problem
     else:
         done = run_agent(db, provider, user_id, question.question, uuid4(), tracer=tracer)
         answer, cited = done.run.answer or "", done.cited
@@ -93,7 +93,7 @@ def ask(
         latency, trace_id = done.run.latency_ms, done.trace_id
         model_answers, shown = done.model_answers, done.shown
         if done.run.stop_reason == "refused":
-            refusal_reason = "model_refused"
+            refusal_reason = done.model_answers[-1].problem
         else:
             refusal_reason = done.run.stop_reason if refused else None  # which limit ended it
 

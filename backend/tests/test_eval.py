@@ -7,8 +7,9 @@ from app.providers.base import ProviderError
 from app.providers.fake import FakeProvider
 from app.tracing import Tracer
 from eval.check_regression import find_regressions
+from eval.compare_runs import compare
 from eval.data import FOLDER, Question, load_corpus, load_questions
-from eval.metrics import Report, Summary, percentile, to_markdown
+from eval.metrics import Report, Row, Summary, percentile, to_markdown
 from eval.run_eval import evaluate
 from tests.replies import final_answer, use_tool
 
@@ -67,7 +68,8 @@ def test_evaluate_scores_both_systems(db: Session) -> None:
             use_tool("search_notes", query="credit assignment problem"),
             final_answer(cited),
             json.dumps({"correct": True, "reason": "Fine."}),
-            "The answer is 42.",  # no citation, so it becomes a refusal
+            "The answer is 42.",  # no citation, so it gets one retry
+            "Still 42.",  # and then becomes a refusal
             final_answer("NOT_IN_DOCUMENTS"),
         ]
     )
@@ -120,3 +122,31 @@ def test_regression_check(changes: dict[str, float], expected: str | None) -> No
         assert problems == []
     else:
         assert expected in problems[0]
+
+
+def test_compare_runs_averages_and_lists_changes() -> None:
+    def row(system: str, correct: bool, cost: float) -> Row:
+        return Row.model_validate(
+            {
+                "question_id": "q1",
+                "kind": "multi",
+                "system": system,
+                "answer": "",
+                "refused": not correct,
+                "correct": correct,
+                "judge_reason": "",
+                "cited_expected_page": correct,
+                "cost": cost,
+                "latency_ms": 100,
+            }
+        )
+
+    first = [row("baseline", False, 0.01), row("agent", True, 0.02)]
+    second = [row("baseline", True, 0.03), row("agent", True, 0.02)]
+    text = compare([first, second])
+    assert "| Correct, several pages | 0.5 of 1 (0.0 to 1.0) | 1.0 of 1 (1.0 to 1.0) |" in text
+    assert "0.02000 (0.01000 to 0.03000)" in text
+    assert "- q1, baseline: wrong" in text
+    assert "q1, agent" not in text
+    with pytest.raises(SystemExit):
+        compare([first, second[:1]])

@@ -14,8 +14,8 @@ from app.agent.trace import Trace, earlier_runs
 from app.models import AgentRun, Document, QuizQuestion
 from app.providers.base import LLMProvider, ProviderError
 from app.services.ask import REFUSAL_MESSAGE
-from app.services.citations import ModelAnswer, check_citations, find_problem
-from app.services.prompts import REFUSAL, agent_prompt, agent_step, agent_system_prompt
+from app.services.citations import ModelAnswer, can_retry, check_citations, find_problem
+from app.services.prompts import CITATION_REJECTED, agent_prompt, agent_step, agent_system_prompt
 from app.services.search import SearchHit
 from app.services.structured import BadOutputError, generate_json
 from app.tools.context import ToolContext
@@ -110,20 +110,21 @@ def _run(
 
             if action.action == "answer":
                 shown = list(context.seen.values())
-                answer, cited = check_citations(action.answer.strip(), shown)
+                answer, cited = check_citations(action.answer, shown)
                 problem = find_problem(action.answer, shown)
                 if answer and problem != "model_refused" and tools_used & NO_CITATION_NEEDED:
                     problem = None
                 model_answers.append(ModelAnswer(action.answer, problem))
-                if problem == "model_refused":
-                    trace.add_step(context.usage)
-                    return finish(REFUSAL_MESSAGE, [], "refused")
                 if problem is None:
                     trace.add_step(context.usage)
                     return finish(answer, cited, "answered")
-                error = f"The answer cites no passage you were shown. Search, or answer {REFUSAL}."
-                trace.add_step(context.usage, error=error)
-                record("answer", error, failed=True)
+                if not can_retry(model_answers):
+                    trace.add_step(context.usage)
+                    return finish(REFUSAL_MESSAGE, [], "refused")
+                trace.add_step(context.usage, error=CITATION_REJECTED)
+                # Not counted as an error in a row: this has its own limit, and the retry must
+                # not be lost because tools failed before it.
+                record("answer", CITATION_REJECTED)
                 continue
 
             arguments: dict[str, Any] | None = None

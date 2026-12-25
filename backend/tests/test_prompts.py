@@ -1,4 +1,6 @@
-from app.services.citations import check_citations
+import pytest
+
+from app.services.citations import check_citations, find_problem
 from app.services.prompts import ask_prompt, untrusted
 from app.services.search import SearchHit
 
@@ -30,6 +32,34 @@ def test_real_citations_are_kept_and_invented_ones_removed() -> None:
 def test_page_3_is_not_page_30() -> None:
     _, cited = check_citations("See [RL, p. 30].", [hit(3), hit(30)])
     assert [h.page for h in cited] == [30]
+
+
+SHOWN = [hit(2, title="A"), hit(5, title="A"), hit(8, title="B, C")]
+
+
+@pytest.mark.parametrize(
+    ("bracket", "clean"),
+    [
+        ("[A, p. 2, B, C, p. 8]", "[A, p. 2] [B, C, p. 8]"),
+        ("[A, p. 2; B, C, p. 8]", "[A, p. 2] [B, C, p. 8]"),
+        ("[A, p. 2, p. 5]", "[A, p. 2] [A, p. 5]"),
+        ("[A, p. 2, A, p. 5, B, C, p. 8]", "[A, p. 2] [A, p. 5] [B, C, p. 8]"),
+    ],
+)
+def test_several_pages_in_one_bracket(bracket: str, clean: str) -> None:
+    answer, cited = check_citations(f"True {bracket}.", SHOWN)
+    assert answer == f"True {clean}."
+    assert len(cited) == clean.count("[")
+    assert find_problem(f"True {bracket}.", SHOWN) is None
+
+
+@pytest.mark.parametrize(
+    "bracket",
+    ["[A, p. 2, A, p. 99]", "[A, p. 99, A, p. 2]", "[A, p. 2, p. 99]", "[A, p. 2, Fake, p. 8]"],
+)
+def test_a_bracket_mixing_real_and_invented_pages_is_rejected(bracket: str) -> None:
+    assert check_citations(f"True {bracket}.", SHOWN) == ("True.", [])
+    assert find_problem(f"True {bracket}.", SHOWN) == "invalid_citation"
 
 
 def test_other_brackets_are_left_alone() -> None:

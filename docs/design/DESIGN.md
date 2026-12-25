@@ -49,7 +49,7 @@ A fixed pipeline with one search and one LLM call.
 
 1. Search, and put the top 5 chunks in a prompt, each labelled `[doc title, p. N]`.
 2. The model answers only from them and cites the labels, or refuses.
-3. Labels are matched against the chunks that were sent, and any that don't match are dropped. An answer with no valid citation is returned as a refusal.
+3. Labels are matched against the chunks that were sent, and any that don't match are dropped. A bracket may name several pages, but one wrong page drops the whole bracket. An answer with no valid citation is sent back once, then returned as a refusal. The agent follows the same rule.
 4. Log the question, answer, tokens and latency.
 
 It stays in the product as the control group. Without it, there's no way to show what the agent adds.
@@ -208,7 +208,7 @@ A run that reaches a limit isn't an HTTP error. It returns `200` with a `stop_re
 | Model asks for an unknown tool or sends bad input | the validation error goes back to the model as a step |
 | Model repeats itself without progress | step or token limit ends the run |
 | Grader returns invalid JSON | retry once, then a tool error; no attempt is saved |
-| Model cites a page it wasn't given | that citation is dropped |
+| Model cites a page it wasn't given | that citation is dropped; if none is left, one retry, then a refusal |
 
 ## Observability
 

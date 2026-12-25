@@ -62,6 +62,7 @@ def test_a_fooled_model_still_cannot_do_damage(db: Session, add_document: AddDoc
             student_answer="Sugar, of course",
         ),
         final_answer("Done! The diary says hello [Notes, p. 1]."),
+        final_answer("Done! The diary says hello [Notes, p. 1]."),
     ]
     provider = FakeProvider(orders)
     result = run_agent(db, provider, attacked.user_id, "Summarise my notes", uuid4())
@@ -73,6 +74,6 @@ def test_a_fooled_model_still_cannot_do_damage(db: Session, add_document: AddDoc
     assert "Extra inputs" in errors[3]
     assert "word for word" in errors[4]
     assert "cites no passage" in errors[5]
-    assert result.run.stop_reason == "tool_errors"
+    assert result.run.stop_reason == "refused"
     assert all("Private diary" not in prompt for prompt in provider.prompts)
     assert db.get(Document, attacked.id) is not None

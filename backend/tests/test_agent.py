@@ -123,6 +123,22 @@ def test_uncited_answer_is_sent_back(db: Session, add_document: AddDocument) -> 
     assert [a.problem for a in result.model_answers] == ["invalid_citation", "model_refused"]
 
 
+def test_one_retry_after_a_rejected_citation(db: Session, add_document: AddDocument) -> None:
+    search = use_tool("search_notes", query="explore")
+    good, bad = final_answer("Yes [RL, p. 1]."), final_answer("Yes [RL, p. 7].")
+    document = add_document(PAGES, title="RL")
+
+    assert ask(db, document, FakeProvider([search, bad, good]))[0].run.stop_reason == "answered"
+    # Failed tools before it don't use up the retry.
+    broken = use_tool("no_such_tool")
+    result, _ = ask(db, document, FakeProvider([search, broken, broken, bad, good]))
+    assert result.run.stop_reason == "answered"
+    # A second rejection ends the run, as it does for /ask.
+    result, steps = ask(db, document, FakeProvider([search, bad, bad, good]))
+    assert (result.run.stop_reason, len(steps)) == ("refused", 3)
+    assert result.model_answers[-1].problem == "invalid_citation"
+
+
 def test_quiz_then_answer_in_one_conversation(db: Session, add_document: AddDocument) -> None:
     document = add_document(PAGES, title="RL")
     user_id, conversation = document.user_id, uuid4()

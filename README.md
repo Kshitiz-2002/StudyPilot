@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 - **Search** merges vector and keyword results by rank, all inside Postgres.
-- **Citations** are checked in code. An answer that cites no page the model was shown becomes a refusal.
+- **Citations** are checked in code. An answer that cites no page the model was shown gets one retry, then becomes a refusal.
 - **Limits** end every agent run: 8 steps, 30,000 tokens, 60 seconds or 3 errors in a row.
 - **PDF text is untrusted.** Tools get the user from the login and never from the model, so a malicious page can't open someone else's documents. Tests play a fully fooled model to check this.
 - **Tracing** with Langfuse is optional, and sends chunk ids instead of document text.
