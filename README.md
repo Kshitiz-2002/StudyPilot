@@ -6,17 +6,19 @@ An agent decides which steps a request needs. It is a plain Python loop with typ
 
 ## Results
 
-50 questions about 24 pages of short notes, answered by `gemini-3.5-flash-lite`:
+50 questions about 24 pages of short notes, answered by `gemini-3.5-flash-lite`. Averages of three runs, with the lowest and highest run in brackets where they differ:
 
 | | Baseline | Agent |
 |---|---|---|
-| Correct, answer on one page | 30/30 | 30/30 |
-| Correct, answer spread over two pages | 10/12 | 12/12 |
+| Correct, answer on one page | 29.7/30 (29 to 30) | 30/30 |
+| Correct, answer spread over two pages | 11/12 | 11/12 |
 | Refuses when the notes have no answer | 8/8 | 8/8 |
-| Cost per question | $0.00033 | $0.00135 |
-| Median response time | 0.9 s | 2.5 s |
+| Cost per question | $0.00033 | $0.00143 |
+| Median response time | 1.0 s (0.8 to 1.1) | 2.7 s (1.7 to 3.4) |
 
-The agent helped only on questions that need several pages, and costs about 4 times as much. The difference is two questions, so it is a hint and not proof. The questions are drafts that still need a human check, the notes are easier to search than a real textbook, and the same model wrote and judged the answers. Three questions hit a rate limit and were run separately. Details are in [STATUS](docs/STATUS.md).
+On these questions the agent was not measurably more accurate, and it cost about 4 times as much. An earlier single run had suggested a lead of two questions. Each system fails one two-page question every time: the baseline's search misses a page, and the agent searches only one of the documents it needs.
+
+The questions are drafts that still need a human check, the notes are easier to search than a real textbook, and the same model wrote and judged the answers. Details are in [STATUS](docs/STATUS.md).
 
 ## How it works
 

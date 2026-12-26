@@ -1,16 +1,16 @@
 # Status
 
-As of 25 December 2026. All planned features are built, and the main flows have run against real Gemini, including the full evaluation. Its questions still need a human check. [BLOCKED](BLOCKED.md) lists what is missing.
+As of 26 December 2026. All planned features are built, and the main flows have run against real Gemini, including three runs of the full evaluation. Its questions still need a human check. [BLOCKED](BLOCKED.md) lists what is missing.
 
 ## Test output
 
 Backend, against a real Postgres with a fake AI provider:
 
 ```text
-........................................................................ [ 49%]
-........................................................................ [ 98%]
-..                                                                       [100%]
-148 passed in 8.16s
+........................................................................ [ 44%]
+........................................................................ [ 89%]
+.................                                                        [100%]
+161 passed in 9.22s
 ```
 
 Frontend:
@@ -33,9 +33,32 @@ All checks passed!
 All runs used `gemini-3.5-flash-lite`, now the default. `gemini-3.8-flash` answered none of my test calls: they ended in 503, 504 or 429 errors.
 
 - One PDF was uploaded, searched and asked about. The agent compared two pages, wrote a quiz question, graded the answer and named the weak topic.
-- The 50-question evaluation ran once, after two runs of 10 questions.
+- The 50-question evaluation ran once, after two runs of 10 questions. A revised version then ran three times.
 
-### Full evaluation
+### Evaluation v2: three runs
+
+The same 50 questions, three times, with frozen code, prompts and questions (commit `f3b83b2`), on 25 and 26 December. [DECISIONS](DECISIONS.md) lists what changed since the first evaluation, so the two can't be compared directly. Averages, with the lowest and highest run in brackets:
+
+| Metric | Target | Baseline | Agent | Agent meets it |
+|---|---|---|---|---|
+| Correct, one page | none | 29.7/30 (29 to 30) | 30/30 (30 to 30) | |
+| Correct, several pages | agent 15 points above baseline | 11/12 (11 to 11) | 11/12 (11 to 11) | **no**, no difference |
+| Correct, all answerable | 0.80 and no worse than baseline | 40.7/42 (40 to 41) | 41/42 (41 to 41) | yes |
+| Refusals | 7 of 8 | 8/8 (8 to 8) | 8/8 (8 to 8) | yes |
+| Cost per question | 5 times the baseline | $0.00033 | $0.00143 (0.00142 to 0.00144) | yes, 4.3 times |
+| Latency p50 | none | 1.0 s (0.8 to 1.1) | 2.7 s (1.7 to 3.4) | |
+| Latency p95 | baseline 5 s, agent 20 s | 3.9 s (2.9 to 4.9) | 9.6 s (7.6 to 12.8) | yes |
+
+- **No accuracy gain was measured for the agent.** The first evaluation's lead of two questions did not hold.
+- **One verdict changed: q01, baseline** (wrong, correct, correct). The three answers say almost the same thing, so the judge was inconsistent, not the baseline.
+- **q42, baseline, wrong in all runs:** it refused, because page 1 is not in its top five.
+- **q33, agent, wrong in all runs:** it saw only pages of the databases file, but the deadlock answer is in the operating systems file. The saved steps of run 3 show that it limited its own searches to that file. It refused twice and gave half an answer once.
+- **Retries:** none were needed in 300 answers, so the new retry rule did not affect these scores.
+- The runs were spread over several hours because of the free tier's daily limit. Latency includes waits for rate limits. Cost leaves out the judge.
+
+Results: [summary](../backend/eval/results/v2_summary.md). The raw rows are in the `v2_run` files next to it.
+
+### First full evaluation
 
 47 questions ran in one go. The other three hit rate limits and were run separately right after. Together:
 
